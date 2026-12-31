@@ -1,0 +1,54 @@
+# Paste into a new automation: Settings > Automations > Create > Edit in YAML.
+# Entity IDs are from my setup; change them to match yours.
+alias: Shop mini split - off while the shop door is open
+description: Turns the shop mini split off when the big shop door has been open 5 minutes, and puts back
+  its previous settings once the door is closed again.
+mode: queued
+triggers:
+- trigger: state
+  entity_id: binary_sensor.shopmaindoor_shop_garage_door_sensor
+  to: 'on'
+  for:
+    minutes: 5
+  id: door_open
+- trigger: state
+  entity_id: binary_sensor.shopmaindoor_shop_garage_door_sensor
+  to: 'off'
+  for:
+    minutes: 1
+  id: door_closed
+conditions: []
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: door_open
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.shop_shop_mini_split_mini_split
+        state: 'off'
+    sequence:
+    - action: scene.create
+      data:
+        scene_id: shop_mini_split_before_door_opened
+        snapshot_entities:
+        - climate.shop_shop_mini_split_mini_split
+    - action: climate.turn_off
+      target:
+        entity_id: climate.shop_shop_mini_split_mini_split
+  - conditions:
+    - condition: trigger
+      id: door_closed
+    - condition: state
+      entity_id: climate.shop_shop_mini_split_mini_split
+      state: 'off'
+    sequence:
+    - action: scene.turn_on
+      continue_on_error: true
+      target:
+        entity_id: scene.shop_mini_split_before_door_opened
+    - action: scene.delete
+      continue_on_error: true
+      target:
+        entity_id: scene.shop_mini_split_before_door_opened

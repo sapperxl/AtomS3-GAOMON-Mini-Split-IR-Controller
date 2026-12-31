@@ -1,0 +1,26 @@
+# Thermostat card with mode, fan and swing controls. Add a card > Manual, then paste.
+type: thermostat
+entity: climate.shop_shop_mini_split_mini_split
+name: Shop Mini Split
+features:
+- type: climate-hvac-modes
+  style: icons
+  hvac_modes:
+  - 'off'
+  - heat_cool
+  - cool
+  - heat
+  - fan_only
+  - dry
+- type: climate-fan-modes
+  style: dropdown
+  fan_modes:
+  - auto
+  - low
+  - medium
+  - high
+- type: climate-swing-modes
+  style: dropdown
+  swing_modes:
+  - 'off'
+  - vertical

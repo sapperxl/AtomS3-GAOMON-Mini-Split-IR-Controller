@@ -1,0 +1,49 @@
+# Paste into a new automation: Settings > Automations > Create > Edit in YAML.
+# Entity IDs are from my setup; change them to match yours.
+alias: Shop mini split - off when leaving the shop
+description: Turns the shop mini split off when Alarmo is armed away, or when the shop deadbolt has been
+  locked 15 minutes and no shop camera has seen a person in that time. Freeze protection takes over afterwards
+  if it is cold outside.
+mode: single
+triggers:
+- trigger: state
+  entity_id: alarm_control_panel.alarmo
+  to: armed_away
+  id: armed_away
+- trigger: state
+  entity_id: lock.shop_deadbolt
+  to: locked
+  for:
+    minutes: 15
+  id: shop_locked
+conditions:
+- condition: not
+  conditions:
+  - condition: state
+    entity_id: climate.shop_shop_mini_split_mini_split
+    state: 'off'
+- condition: or
+  conditions:
+  - condition: trigger
+    id: armed_away
+  - condition: and
+    conditions:
+    - condition: state
+      entity_id: binary_sensor.shop_front_person_occupancy
+      state: 'off'
+      for:
+        minutes: 15
+    - condition: state
+      entity_id: binary_sensor.shop_rear_person_occupancy
+      state: 'off'
+      for:
+        minutes: 15
+    - condition: state
+      entity_id: binary_sensor.shop_peak_person_occupancy
+      state: 'off'
+      for:
+        minutes: 15
+actions:
+- action: climate.turn_off
+  target:
+    entity_id: climate.shop_shop_mini_split_mini_split

@@ -1,0 +1,140 @@
+# =====================================================================
+#  Shop mini split IR controller (GAOMON 18K, L Panel)
+#  M5Stack AtomS3 Lite (ESP32-S3, 8MB flash, no PSRAM)
+#
+#  Sending: currently the built-in IR LED (GPIO4). It is very weak, so
+#  if the AC doesn't respond, switch to the external transistor-driven
+#  LED below (one-line change in remote_transmitter).
+#  Receiving: IR receiver module, used to follow the physical remote.
+#
+#  Pins are labelled on the back of the Atom. Bottom header IO:
+#  G5, G6, G7, G8, G38, G39 plus 3V3, 5V, GND.
+#
+#  IR receiver (TSOP38238 / VS1838B / KY-022):
+#    VCC -> 3V3   (NOT 5V: the signal goes straight into the ESP32)
+#    GND -> GND
+#    OUT -> G7
+#
+#  IR transmitter (OPTIONAL external, transistor-driven):
+#    G8 --[1k]--> base of 2N2222 / 2N3904 (NPN)
+#    emitter -> GND
+#    5V --[39 ohm]--> IR LED anode (long leg), LED cathode -> collector
+#    LED: 940nm 5mm, e.g. Vishay TSAL6200 (narrow beam, long range)
+#    ~90 mA peak pulses. Two LEDs in parallel each with its own 39 ohm
+#    resistor are fine if you want wider coverage.
+#
+#  Protocol: the GAOMON remote sends TCL112-format frames (14 bytes,
+#  starting 23 CB 26 01 00) but with longer bit spaces than stock TCL.
+#  So this uses a local copy of ESPHome's tcl112 climate with the
+#  GAOMON timings, in components/tcl112 next to this file.
+#
+#  Install: copy the "components" folder from this repo into your ESPHome
+#  config folder, so it sits at /config/esphome/components/tcl112/
+#  beside this YAML.
+# =====================================================================
+
+substitutions:
+  device_name: shop-mini-split
+  friendly_name: Shop Mini Split
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+external_components:
+  - source:
+      type: local
+      path: components   # overrides the built-in tcl112 with the GAOMON timings
+    components: [tcl112]
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+# No psram: block. The AtomS3 Lite has none.
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret shop_mini_split_api_key
+
+ota:
+  - platform: esphome
+    encryption: {}      # reuses the api encryption key
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Shop-Mini-Split Fallback"
+    password: !secret shop_mini_split_ap_password
+
+captive_portal:
+
+# ---------------------------------------------------------------------
+#  IR hardware
+# ---------------------------------------------------------------------
+remote_receiver:
+  id: ir_rx
+  pin:
+    number: GPIO7
+    inverted: true      # TSOP/VS1838 output is active-low
+    mode:
+      input: true
+      pullup: true
+  # dump: all           # uncomment to log raw codes again
+  tolerance: 25%        # keep at 25%: wider makes GAOMON's 1050/2100 us spaces overlap
+
+remote_transmitter:
+  id: ir_tx
+  pin: GPIO4            # built-in LED (trying this first; it may be too weak)
+  # pin: GPIO8          # external transistor-driven LED, if the built-in can't reach the AC
+  carrier_duty_percent: 50%
+  non_blocking: true
+
+# ---------------------------------------------------------------------
+#  Onboard extras
+# ---------------------------------------------------------------------
+binary_sensor:
+  - platform: gpio
+    name: "Button"
+    pin:
+      number: GPIO41
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+
+light:
+  - platform: esp32_rmt_led_strip
+    name: "Status LED"
+    id: status_led
+    pin: GPIO35
+    num_leds: 1
+    chipset: WS2812
+    channel_colors: GRB
+    # The S3 has 192 RMT transmit symbols in total. Keep the LED small so
+    # the IR transmitter still gets its own block.
+    rmt_symbols: 48
+    use_psram: false
+
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s
+
+# ---------------------------------------------------------------------
+#  Mini split thermostat
+# ---------------------------------------------------------------------
+climate:
+  - platform: tcl112       # local GAOMON-timed copy (see external_components)
+    name: "Mini Split"
+    transmitter_id: ir_tx
+    receiver_id: ir_rx     # follows the physical remote
+    supports_cool: true
+    supports_heat: true

@@ -1,0 +1,71 @@
+# Paste into a new automation: Settings > Automations > Create > Edit in YAML.
+# Entity IDs are from my setup; change them to match yours.
+alias: Shop mini split - heat protection
+description: When it is above 90°F outside and the shop mini split is off (and the big door is closed),
+  runs it on Cool at 82°F. Turns it back off once it has been below 85°F outside for 30 minutes, but only
+  if it is still on that 82°F cool setting.
+mode: queued
+triggers:
+- trigger: numeric_state
+  entity_id: sensor.astroweather_backyard_2m_temperature
+  above: 90
+  for:
+    minutes: 10
+  id: hot
+- trigger: state
+  entity_id: climate.shop_shop_mini_split_mini_split
+  to: 'off'
+  for:
+    minutes: 1
+  id: unit_off
+- trigger: state
+  entity_id: binary_sensor.shopmaindoor_shop_garage_door_sensor
+  to: 'off'
+  for:
+    minutes: 2
+  id: door_closed
+- trigger: numeric_state
+  entity_id: sensor.astroweather_backyard_2m_temperature
+  below: 85
+  for:
+    minutes: 30
+  id: cooled_off
+conditions: []
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: cooled_off
+    - condition: state
+      entity_id: climate.shop_shop_mini_split_mini_split
+      state: cool
+    - condition: numeric_state
+      entity_id: climate.shop_shop_mini_split_mini_split
+      attribute: temperature
+      above: 81
+    sequence:
+    - action: climate.turn_off
+      target:
+        entity_id: climate.shop_shop_mini_split_mini_split
+  - conditions:
+    - condition: trigger
+      id:
+      - hot
+      - unit_off
+      - door_closed
+    - condition: numeric_state
+      entity_id: sensor.astroweather_backyard_2m_temperature
+      above: 90
+    - condition: state
+      entity_id: climate.shop_shop_mini_split_mini_split
+      state: 'off'
+    - condition: state
+      entity_id: binary_sensor.shopmaindoor_shop_garage_door_sensor
+      state: 'off'
+    sequence:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.shop_shop_mini_split_mini_split
+      data:
+        hvac_mode: cool
+        temperature: 82
